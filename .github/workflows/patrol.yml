@@ -1,0 +1,41 @@
+name: patrol
+
+on:
+  schedule:
+    - cron: "10 23 */3 * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - "patrol.py"
+      - ".github/workflows/patrol.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: patrol
+  cancel-in-progress: false
+
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch items
+        run: python patrol.py
+      - name: Commit items and snapshot
+        run: |
+          git config user.name "patrol-bot"
+          git config user.email "patrol-bot@users.noreply.github.com"
+          git add items.json state/
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "patrol: update items.json"
+            git push
+          fi
